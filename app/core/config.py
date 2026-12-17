@@ -32,6 +32,7 @@ class Settings(BaseSettings):
         env_file=env_files,
         env_file_encoding="utf-8",
         case_sensitive=False,
+        extra="ignore",
     )
 
     # 服务器配置
