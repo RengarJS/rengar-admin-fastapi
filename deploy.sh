@@ -18,7 +18,10 @@ command -v ssh >/dev/null || { echo '请先安装 SSH 客户端。' >&2; exit 1;
 echo '检查服务器生产配置和依赖服务...'
 ssh "${SSH_OPTS[@]}" "$TARGET" 'bash -s' <<'REMOTE'
 set -euo pipefail
-test -r /opt/rengar-admin-python/.env.prod || { echo '缺少 /opt/rengar-admin-python/.env.prod' >&2; exit 1; }
+if [[ ! -r /opt/rengar-admin-python/env/.env.prod && ! -r /opt/rengar-admin-python/.env.prod ]]; then
+  echo '缺少 /opt/rengar-admin-python/env/.env.prod' >&2
+  exit 1
+fi
 docker network inspect shared-services >/dev/null || { echo '缺少 shared-services 网络' >&2; exit 1; }
 for service in mysql8 redis; do
   [[ $(docker inspect -f '{{.State.Running}}' "$service") == true ]] || { echo "$service 未运行" >&2; exit 1; }
@@ -38,7 +41,9 @@ set -Eeuo pipefail
 image=$1
 name=rengar-admin-python
 backup=rengar-admin-python-deploy-backup
-config=/opt/rengar-admin-python/.env.prod
+config=/opt/rengar-admin-python/env/.env.prod
+# 兼容已有服务器；迁移到 env/ 后优先使用新路径。
+if [[ ! -r "$config" ]]; then config=/opt/rengar-admin-python/.env.prod; fi
 had_previous=false
 
 if docker container inspect "$backup" >/dev/null 2>&1; then

@@ -66,10 +66,10 @@ uv sync --locked
 
 ```bash
 # 复制开发环境配置文件
-cp .env.example .env.dev
+cp env/.env.example env/.env.dev
 
 # 根据实际情况修改配置
-vim .env.dev
+vim env/.env.dev
 ```
 
 配置文件字段说明：
@@ -90,7 +90,7 @@ vim .env.dev
 
 ### 3. 启动依赖服务
 
-在本地运行时，请先启动已有的 MySQL 和 Redis，并在 `.env.dev` 中配置连接地址。部署脚本不会创建数据库服务。
+在本地运行时，请先启动已有的 MySQL 和 Redis，并在 `env/.env.dev` 中配置连接地址。部署脚本不会创建数据库服务。
 
 ### 4. 数据库迁移
 
@@ -103,14 +103,14 @@ uv run alembic upgrade head
 
 ### 5. 初始化数据
 
-首次运行项目前，需要初始化一些基础数据：
+首次运行项目前，需要初始化一些基础数据。以下命令使用开发环境（生产环境请改为 `env=prod`）：
 
 ```bash
 # 创建默认管理员账户（用户名: admin, 密码: admin2025）
-uv run python -m app.init.sync_user
+env=dev uv run sync_user
 
 # 同步路由权限到数据库
-uv run python -m app.init.sync_permission
+env=dev uv run sync_permission
 ```
 
 ### 6. 运行项目
@@ -119,13 +119,13 @@ uv run python -m app.init.sync_permission
 
 ```bash
 # 启动开发服务器（开发环境）
-env=dev uv run fastapi dev app/main.py
+uv run dev
 
 # 启动测试服务器（测试环境）
-env=test uv run fastapi run app/main.py
+uv run test
 
 # 启动生产服务器（生产环境）
-env=prod uv run fastapi run app/main.py
+uv run prod
 ```
 
 默认情况下，开发服务器会在 `http://127.0.0.1:8000` 启动。
@@ -143,7 +143,7 @@ env=prod uv run fastapi run app/main.py
 
 - 本机安装并启动 Docker、Buildx 和 SSH 客户端；服务器安装 Docker。
 - 服务器的 MySQL、Redis 容器分别名为 `mysql8` 和 `redis`，已运行并加入 `shared-services` 网络。
-- 服务器 `/opt/rengar-admin-python/.env.prod` 已填写实际数据库与 Redis 连接信息，以及独立的随机 Token 密钥。参考 `.env.example`，并执行 `chmod 600 /opt/rengar-admin-python/.env.prod`。
+- 服务器 `/opt/rengar-admin-python/env/.env.prod` 已填写实际数据库与 Redis 连接信息，以及独立的随机 Token 密钥。参考 `env/.env.example`，并执行 `chmod 600 /opt/rengar-admin-python/env/.env.prod`。
 - MySQL 中已存在配置指定的数据库及授权账号；Redis 示例使用逻辑数据库 1，使用前请确认其未被其他项目使用。
 
 首次准备共享网络：
@@ -154,7 +154,9 @@ docker network connect shared-services mysql8
 docker network connect shared-services redis
 ```
 
-在本地 `.env.prod` 中设置 `DEPLOY_SSH_HOST`、`DEPLOY_SSH_USER`、`DEPLOY_SSH_PORT` 和 `DEPLOY_SSH_PASSWORD`；文件被 Git 忽略，密码不会打进镜像。然后在项目根目录执行：
+已有服务器的旧配置位于 `/opt/rengar-admin-python/.env.prod` 时，部署脚本仍会使用旧路径；可以在服务器上创建 `env/` 后将其移动到新路径。
+
+在本地 `env/.env.prod` 中设置 `DEPLOY_SSH_HOST`、`DEPLOY_SSH_USER`、`DEPLOY_SSH_PORT` 和 `DEPLOY_SSH_PASSWORD`；文件被 Git 忽略，密码不会打进镜像。然后在项目根目录执行：
 
 ```bash
 uv run publish
@@ -162,7 +164,7 @@ uv run publish
 
 按提示选择补丁、次版本或主版本。发布前要求工作区干净，并检查本地和远程不存在同名标签。部署成功后，若版本有变化，脚本会提交版本文件，然后创建附注标签 `vX.Y.Z` 并推送到当前分支的远程仓库（未配置时使用 `origin`）。只推送标签，不自动推送分支。部署失败时会恢复本地版本文件；如果部署成功但 Git 操作失败，服务保持已部署状态，请根据提示检查 Git 并手动完成。
 
-脚本不会覆盖服务器上的 `.env.prod`；更换密码或密钥时需单独更新服务器配置。脚本会检查应用、MySQL 和 Redis 的连接，启动或检查失败时尝试恢复原应用容器。查看服务器状态与日志：
+脚本不会覆盖服务器上的 `env/.env.prod`；更换密码或密钥时需单独更新服务器配置。脚本会检查应用、MySQL 和 Redis 的连接，启动或检查失败时尝试恢复原应用容器。查看服务器状态与日志：
 
 ```bash
 docker ps --filter name=rengar-admin-python
@@ -183,19 +185,19 @@ docker exec rengar-admin-python python -m app.init.sync_permission
 
 ```bash
 # 启动开发服务器
-env=dev uv run fastapi dev app/main.py
+uv run dev
 
 # 启动测试服务器
-env=test uv run fastapi run app/main.py
+uv run test
 
 # 启动生产服务器
-env=prod uv run fastapi run app/main.py
+uv run prod
 
 # 创建默认管理员账户
-uv run python -m app.init.sync_user
+env=dev uv run sync_user
 
 # 同步路由权限到数据库
-uv run python -m app.init.sync_permission
+env=dev uv run sync_permission
 
 # 数据库迁移
 alembic upgrade head
@@ -228,9 +230,11 @@ rengar-admin-python/
 │   └── main.py             # 应用入口
 ├── mysql/                  # MySQL 配置
 ├── redis/                  # Redis 配置
-├── .env.dev                # 开发环境配置
-├── .env.test               # 测试环境配置
-├── .env.prod               # 生产环境配置
+├── env/                    # 各环境配置（仅模板提交 Git）
+│   ├── .env.example        # 环境配置模板
+│   ├── .env.dev            # 开发环境配置
+│   ├── .env.test           # 测试环境配置
+│   └── .env.prod           # 生产环境配置
 ├── deploy.sh               # 传输镜像并部署到服务器
 ├── tool/publish.py         # 选择版本并发版
 ├── uv.lock                 # uv 锁定依赖

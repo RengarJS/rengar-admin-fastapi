@@ -173,3 +173,8 @@ docker-compose.override.yml
 .env*
 # 但不排除 .env.example
 !.env.example
+
+# 环境配置模板可提交，实际配置不进入版本控制
+!/env/
+/env/*
+!/env/.env.example

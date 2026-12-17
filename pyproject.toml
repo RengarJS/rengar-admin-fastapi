@@ -16,6 +16,11 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project.scripts]
+dev = "tool.commands:dev"
+test = "tool.commands:test"
+prod = "tool.commands:prod"
+sync_user = "tool.commands:sync_user"
+sync_permission = "tool.commands:sync_permission"
 publish = "tool.publish:main"
 
 [tool.setuptools]

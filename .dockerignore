@@ -7,3 +7,6 @@ __pypackages__
 __pycache__
 *.pyc
 .DS_Store
+
+# 不将环境变量或部署凭据打入镜像
+env/

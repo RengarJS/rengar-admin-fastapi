@@ -11,7 +11,7 @@ import tomllib
 from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / ".env.prod"
+CONFIG = ROOT / "env" / ".env.prod"
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z")
 
 
@@ -82,16 +82,16 @@ def publish_git(remote: str, initial_head: str, tag: str, version_changed: bool)
 def main() -> int:
     try:
         if not CONFIG.is_file():
-            raise ValueError("缺少 .env.prod，请参考 .env.example 配置生产环境。")
+            raise ValueError("缺少 env/.env.prod，请参考 env/.env.example 配置生产环境。")
         config = dotenv_values(CONFIG, interpolate=False)
         host = config.get("DEPLOY_SSH_HOST") or ""
         user = config.get("DEPLOY_SSH_USER") or ""
         port = config.get("DEPLOY_SSH_PORT") or "22"
         password = config.get("DEPLOY_SSH_PASSWORD") or ""
         if not re.fullmatch(r"[a-zA-Z0-9_.-]+", host) or not re.fullmatch(r"[a-zA-Z0-9_.-]+", user):
-            raise ValueError("请在 .env.prod 配置有效的 DEPLOY_SSH_HOST 和 DEPLOY_SSH_USER。")
+            raise ValueError("请在 env/.env.prod 配置有效的 DEPLOY_SSH_HOST 和 DEPLOY_SSH_USER。")
         if not port.isdecimal() or not 1 <= int(port) <= 65535 or not password:
-            raise ValueError("请在 .env.prod 配置有效的 SSH 端口和密码。")
+            raise ValueError("请在 env/.env.prod 配置有效的 SSH 端口和密码。")
         pyproject = ROOT / "pyproject.toml"
         lockfile = ROOT / "uv.lock"
         original_project = pyproject.read_bytes()

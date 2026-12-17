@@ -16,7 +16,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # 构建配置文件列表：仅加载特定环境配置文件
 env_files = []
-specific_env_file = BASE_DIR / f".env.{ENV}"
+specific_env_file = BASE_DIR / "env" / f".env.{ENV}"
 
 if specific_env_file.exists():
     env_files.append(specific_env_file)
