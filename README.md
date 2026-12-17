@@ -29,8 +29,8 @@
 
 - Python 3.13
 - Docker & Docker Compose (推荐方式)
-- MySQL 8.0 (如果不用Docker)
-- Redis 7 (如果不用Docker)
+- 已有 MySQL 服务
+- 已有 Redis 服务
 
 ## 💻 本地运行详解
 
@@ -90,14 +90,7 @@ vim .env.dev
 
 ### 3. 启动依赖服务
 
-在本地运行时，需要先启动 MySQL 和 Redis 服务。推荐使用 Docker 来运行这些服务：
-
-```bash
-# 启动 MySQL 和 Redis
-docker-compose up -d mysql redis
-```
-
-或者在本地安装并运行 MySQL 和 Redis。
+在本地运行时，请先启动已有的 MySQL 和 Redis，并在 `.env.dev` 中配置连接地址。Compose 不再创建数据库服务。
 
 ### 4. 数据库迁移
 
@@ -144,40 +137,63 @@ pdm run prod
 - Swagger UI: http://127.0.0.1:8000/docs
 - ReDoc: http://127.0.0.1:8000/redoc
 
-## 🚀 Docker Compose 部署（推荐）
+## 🚀 Docker Compose 部署
 
-这是最简单的运行方式，它会自动启动 MySQL、Redis 和应用服务：
-
-```bash
-# 克隆项目
-git clone https://github.com/RengarJS/rengar-admin-python.git
-cd rengar-admin-python
-
-# 复制并修改环境配置文件
-cp .env.example .env.dev
-
-# 启动所有服务
-docker-compose up -d
-
-# 查看服务状态
-docker-compose ps
-
-# 查看应用日志
-docker-compose logs app
-```
-
-首次运行时，您还需要初始化数据库和创建默认用户：
+Compose 只运行应用，使用预先构建并推送的镜像；MySQL 和 Redis 使用已有容器。以下网络准备只需在服务器执行一次：
 
 ```bash
-# 初始化数据库（创建表结构）
-docker-compose exec app alembic upgrade head
-
-# 创建默认管理员账户（用户名: admin, 密码: admin2025）
-docker-compose exec app pdm run sync_user
-
-# 同步路由权限到数据库
-docker-compose exec app pdm run sync_permission
+docker network create shared-services
+docker network connect shared-services mysql8
+docker network connect shared-services redis
 ```
+
+若网络或连接已存在，Docker 会提示已存在；确认后可跳过。MySQL 和 Redis 保持现有本机端口绑定，无需开放公网端口。请先在 MySQL 中创建 `rengar_admin` 数据库和有该数据库权限的独立用户，使用独立密码；并确保用户允许从 Docker 网络连接。Redis 示例使用数据库 1，请确认没有其他项目使用；逻辑数据库不是安全隔离。
+
+例如在服务器执行 `docker exec -it mysql8 mysql -uroot -p` 登录 MySQL，然后执行以下 SQL（先替换为强密码，且不要在不可信场所粘贴密码）：
+
+```sql
+CREATE DATABASE IF NOT EXISTS rengar_admin CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'rengar_admin'@'%' IDENTIFIED BY '替换为强密码';
+GRANT ALL PRIVILEGES ON rengar_admin.* TO 'rengar_admin'@'%';
+```
+
+如果用户已存在，先核查现有用户及权限，不要直接重复创建或覆盖密码。将上述账号和密码填入 `.env.prod`。
+
+在构建机器登录镜像仓库后，在项目目录构建 x86_64 镜像并推送（将示例地址换成实际仓库）：
+
+```bash
+docker buildx build --platform linux/amd64 -t 仓库域名/命名空间/项目名:v1 --push .
+```
+
+将 `docker-compose.yml` 和 `.env.example` 放到服务器部署目录，创建 `.env.prod` 并填写数据库、Redis 密码和独立的随机 token 密钥：
+
+```bash
+cp .env.example .env.prod
+chmod 600 .env.prod
+openssl rand -hex 32
+# 编辑 .env.prod，把上面生成的值填入 TOKEN_SECRET_KEY
+```
+
+在服务器登录镜像仓库，设置实际镜像地址并启动：
+
+```bash
+docker login 仓库域名
+export APP_IMAGE=仓库域名/命名空间/项目名:v1
+docker compose pull
+docker compose up -d
+docker compose ps
+docker compose logs -f app
+```
+
+每次执行 Compose 命令都需设置 `APP_IMAGE`，也可以在部署目录的 `.env` 中配置。`.env.prod` 不进入镜像或版本控制。首次部署需在数据库准备好后执行迁移和初始化：
+
+```bash
+docker compose exec app alembic upgrade head
+docker compose exec app python -m app.init.sync_user
+docker compose exec app python -m app.init.sync_permission
+```
+
+默认管理员密码见下文，首次登录后请立即修改。数据库升级和已有生产数据迁移前应先备份。
 
 ## 🧪 常用命令
 

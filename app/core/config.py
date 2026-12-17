@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import quote_plus
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 
@@ -21,7 +22,7 @@ if specific_env_file.exists():
     env_files.append(specific_env_file)
     print(f"📄 Loading specific environment config: {specific_env_file}")
 else:
-    raise FileNotFoundError(f"Environment config file not found: {specific_env_file}")
+    print(f"📄 No environment config file at {specific_env_file}; using environment variables")
 
 print(f"📁 Config files to load: {env_files}")
 
@@ -52,7 +53,7 @@ class Settings(BaseSettings):
     @property
     def db_url(self) -> str:
         """动态生成数据库连接URL"""
-        return f"mysql+pymysql://{self.db_username}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_database}"
+        return f"mysql+pymysql://{quote_plus(self.db_username)}:{quote_plus(self.db_password)}@{self.db_host}:{self.db_port}/{self.db_database}"
 
     # 安全配置
     token_secret_key: str = Field(..., description="token秘钥")
