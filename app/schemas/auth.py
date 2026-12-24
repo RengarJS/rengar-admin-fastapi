@@ -6,8 +6,7 @@ from .base import BaseModel
 class AuthLoginRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=20, description="用户名")
     password: str = Field(..., min_length=6, max_length=24, description="密码")
-    captcha_id: str = Field(..., description="验证码ID")
-    captcha_code: str = Field(..., description="验证码")
+    captcha_token: str = Field(..., min_length=1, description="滑块校验一次性凭证")
 
 
 class AuthLoginResponse(BaseModel):

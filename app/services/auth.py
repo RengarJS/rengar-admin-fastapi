@@ -43,13 +43,14 @@ class AuthService:
         return user
 
     def login(self, data: AuthLoginRequest) -> ApiResponse[AuthLoginResponse]:
-        # 验证验证码
+        # 校验一次性滑块验证凭证
         captcha_service = CaptchaService()
         try:
-            captcha_service.verify_captcha(data.captcha_id, data.captcha_code)
+            captcha_service.consume_captcha_token(data.captcha_token)
         except HTTPException:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="验证码错误"
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="验证码已失效，请重新验证",
             )
 
         user = self.verify_user(data.username, data.password)

@@ -1,87 +1,117 @@
-import base64
-import random
+import json
+import secrets
 import string
-from captcha.image import ImageCaptcha
-from app.core.redis import redis_client
+
 from fastapi import HTTPException, status
-from app.schemas.captcha import CaptchaGenerateResponse, CaptchaVerifyRequest
-from app.utils.response import ResponseUtil, ApiResponse
+
+from app.core.redis import redis_client
+from app.schemas.captcha import (
+    CaptchaGenerateResponse,
+    CaptchaVerifyRequest,
+    CaptchaVerifyResponse,
+)
+from app.utils.captcha_image import generate_slider_captcha_images
+from app.utils.response import ApiResponse, ResponseUtil
+
+ID_ALPHABET = string.ascii_letters + string.digits
+CAPTCHA_KEY_PREFIX = "captcha:"
+CAPTCHA_TOKEN_KEY_PREFIX = "captcha:token:"
+CAPTCHA_TTL_SECONDS = 120
+CAPTCHA_TOKEN_TTL_SECONDS = 120
+CAPTCHA_TOLERANCE_PX = 5.0
+MIN_DRAG_DURATION_MS = 150.0
+MAX_DRAG_DURATION_MS = 15000.0
+MIN_TRAIL_POINTS = 3
+
+
+def _random_id(length: int = 32) -> str:
+    return "".join(secrets.choice(ID_ALPHABET) for _ in range(length))
 
 
 class CaptchaService:
-    def __init__(self):
-        # 初始化验证码生成器
-        self.image_captcha = ImageCaptcha(width=160, height=60)
+    def generate_captcha(self) -> CaptchaGenerateResponse:
+        captcha_id = _random_id(32)
+        slider = generate_slider_captcha_images()
 
-    def generate_captcha(self) -> tuple[str, str]:
-        """
-        生成图形验证码
-
-        Returns:
-            tuple: (captcha_id, image_base64) 验证码ID和图片的base64编码
-        """
-        # 生成随机验证码文本（4位字母数字组合）
-        captcha_text = "".join(
-            random.choices(string.ascii_uppercase + string.digits, k=4)
+        payload = json.dumps({"x": slider.x, "y": slider.y})
+        redis_client.set(
+            f"{CAPTCHA_KEY_PREFIX}{captcha_id}", payload, expire=CAPTCHA_TTL_SECONDS
         )
 
-        # 生成唯一验证码ID
-        captcha_id = "".join(random.choices(string.ascii_letters + string.digits, k=32))
-
-        # 生成验证码图片
-        image_data = self.image_captcha.generate(captcha_text)
-
-        # 将图片转换为base64编码并添加前缀
-        image_bytes = image_data.read()
-        image_base64 = base64.b64encode(image_bytes).decode("utf-8")
-        # 添加适当的前缀，以便前端可以直接使用
-        image_with_prefix = f"data:image/png;base64,{image_base64}"
-
-        # 将验证码文本存储到Redis中，设置5分钟过期时间
-        redis_client.set(f"captcha:{captcha_id}", captcha_text.lower(), expire=300)
-
-        return captcha_id, image_with_prefix
+        return CaptchaGenerateResponse(
+            captcha_id=captcha_id,
+            background_image=slider.background_image,
+            puzzle_image=slider.puzzle_image,
+            width=slider.width,
+            height=slider.height,
+            puzzle_size=slider.puzzle_size,
+            y=slider.y,
+        )
 
     def generate_captcha_response(self) -> ApiResponse[CaptchaGenerateResponse]:
-        """
-        生成验证码响应对象
-
-        Returns:
-            CaptchaGenerateResponse: 验证码响应对象
-        """
-        captcha_id, image_base64 = self.generate_captcha()
-        response = CaptchaGenerateResponse(captcha_id=captcha_id, image=image_base64)
+        response = self.generate_captcha()
         return ResponseUtil.success(response)
 
-    def verify_captcha(self, captcha_id: str, user_input: str) -> ApiResponse[bool]:
-        """
-        验证用户输入的验证码
-
-        Args:
-            captcha_id: 验证码ID
-            user_input: 用户输入的验证码
-
-        Returns:
-            bool: 验证是否成功
-
-        Raises:
-            HTTPException: 验证码无效或已过期
-        """
-        # 从Redis中获取验证码文本
-        stored_captcha = redis_client.get(f"captcha:{captcha_id}")
-
-        if not stored_captcha:
+    def verify_captcha(
+        self, data: CaptchaVerifyRequest
+    ) -> ApiResponse[CaptchaVerifyResponse]:
+        redis_key = f"{CAPTCHA_KEY_PREFIX}{data.captcha_id}"
+        raw = redis_client.get(redis_key)
+        if not raw:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="验证码已过期或不存在"
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="验证码已过期或不存在",
             )
 
-        # 验证用户输入（不区分大小写）
-        if stored_captcha != user_input.lower():
+        # 无论成功或失败均立即删除，防止 X 坐标枚举爆破
+        redis_client.delete(redis_key)
+
+        try:
+            stored = json.loads(raw)
+            target_x = float(stored["x"])
+        except Exception:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="验证码错误"
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="验证码已过期或不存在",
             )
 
-        # 验证成功后删除验证码（一次性使用）
-        redis_client.delete(f"captcha:{captcha_id}")
+        if abs(data.x - target_x) > CAPTCHA_TOLERANCE_PX:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="滑块验证失败，请重试",
+            )
 
-        return ResponseUtil.success(True)
+        if data.duration is not None and (
+            data.duration < MIN_DRAG_DURATION_MS
+            or data.duration > MAX_DRAG_DURATION_MS
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="滑块验证失败，请重试",
+            )
+
+        if data.trail is not None and len(data.trail) < MIN_TRAIL_POINTS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="滑块验证失败，请重试",
+            )
+
+        captcha_token = _random_id(32)
+        redis_client.set(
+            f"{CAPTCHA_TOKEN_KEY_PREFIX}{captcha_token}",
+            "1",
+            expire=CAPTCHA_TOKEN_TTL_SECONDS,
+        )
+
+        return ResponseUtil.success(CaptchaVerifyResponse(captcha_token=captcha_token))
+
+    def consume_captcha_token(self, captcha_token: str) -> bool:
+        token_key = f"{CAPTCHA_TOKEN_KEY_PREFIX}{captcha_token}"
+        stored = redis_client.get(token_key)
+        if not stored:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="验证码已失效，请重新验证",
+            )
+        redis_client.delete(token_key)
+        return True
