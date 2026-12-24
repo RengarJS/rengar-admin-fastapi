@@ -31,5 +31,5 @@ def sync_user() -> int:
     return _run([sys.executable, "-m", "app.init.sync_user"])
 
 
-def sync_permission() -> int:
-    return _run([sys.executable, "-m", "app.init.sync_permission"])
+def sync_data() -> int:
+    return _run([sys.executable, "-m", "app.init.sync_data"])

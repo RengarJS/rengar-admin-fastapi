@@ -103,14 +103,16 @@ uv run alembic upgrade head
 
 ### 5. 初始化数据
 
-首次运行项目前，需要初始化一些基础数据。以下命令使用开发环境（生产环境请改为 `env=prod`）：
+首次运行项目前，需要初始化基础数据。以下命令使用开发环境（生产环境请改为 `env=prod`）：
+
+> 注意：`sync_data` 会执行 `sql/rengar_admin.sql`（包含建表与菜单、权限、角色、管理员等初始数据，且会先删除同名表），请在空库或确认可覆盖数据时执行。
 
 ```bash
-# 创建默认管理员账户（用户名: admin, 密码: admin2025）
-env=dev uv run sync_user
+# 执行 sql/rengar_admin.sql 同步表结构与初始数据
+env=dev uv run sync_data
 
-# 同步路由权限到数据库
-env=dev uv run sync_permission
+# （可选）单独创建默认管理员账户（用户名: admin, 密码: admin2025）
+env=dev uv run sync_user
 ```
 
 ### 6. 运行项目
@@ -174,9 +176,12 @@ docker logs -f rengar-admin-python
 首次使用空数据库时，在确认连接配置后按需执行以下命令：
 
 ```bash
+# 方式一：执行 sql/rengar_admin.sql 同步表结构与基础数据（推荐空库使用）
+docker exec rengar-admin-python python -m app.init.sync_data
+
+# 方式二：通过 Alembic 迁移建表并初始化默认管理员账号
 docker exec rengar-admin-python alembic upgrade head
 docker exec rengar-admin-python python -m app.init.sync_user
-docker exec rengar-admin-python python -m app.init.sync_permission
 ```
 
 如果数据库已有业务表但没有 Alembic 版本记录，不要直接执行迁移；应先备份并核对结构、建立迁移基线。脚本不会自动迁移数据库或初始化账号。
@@ -193,11 +198,11 @@ uv run test
 # 启动生产服务器
 uv run prod
 
+# 执行 sql/rengar_admin.sql 同步表结构与初始数据
+env=dev uv run sync_data
+
 # 创建默认管理员账户
 env=dev uv run sync_user
-
-# 同步路由权限到数据库
-env=dev uv run sync_permission
 
 # 数据库迁移
 alembic upgrade head
@@ -230,6 +235,7 @@ rengar-admin-python/
 │   └── main.py             # 应用入口
 ├── mysql/                  # MySQL 配置
 ├── redis/                  # Redis 配置
+├── sql/                    # 初始化 SQL 脚本（rengar_admin.sql）
 ├── env/                    # 各环境配置（仅模板提交 Git）
 │   ├── .env.example        # 环境配置模板
 │   ├── .env.dev            # 开发环境配置
