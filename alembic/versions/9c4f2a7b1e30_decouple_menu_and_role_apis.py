@@ -1,8 +1,8 @@
-"""decouple menu and role api permissions
+"""decouple menu and rename permissions to apis
 
 Revision ID: 9c4f2a7b1e30
 Revises: 5f8204558d37
-Create Date: 2026-12-30 14:20:00.000000
+Create Date: 2026-12-30 14:40:00.000000
 
 """
 from typing import Sequence, Union
@@ -23,55 +23,53 @@ def upgrade() -> None:
     # 1. menus 表移除 permission_id，菜单/按钮仅控制前端显隐
     op.drop_column('menus', 'permission_id')
 
-    # 2. permissions 表新增 group 与 method，改为 (method, path) 联合唯一约束
+    # 2. permissions 重命名为 apis，新增 group 与 method，改为 (method, path) 联合唯一约束
+    op.rename_table('permissions', 'apis')
     op.add_column(
-        'permissions',
+        'apis',
         sa.Column('group', sa.String(length=50), nullable=False, server_default='默认分组'),
     )
     op.add_column(
-        'permissions',
+        'apis',
         sa.Column('method', sa.String(length=16), nullable=False, server_default='POST'),
     )
-    op.drop_index('path', table_name='permissions')
-    op.create_unique_constraint(
-        'uq_permissions_method_path', 'permissions', ['method', 'path']
-    )
+    op.drop_index('path', table_name='apis')
+    op.create_unique_constraint('uq_apis_method_path', 'apis', ['method', 'path'])
 
-    # 3. 新增 roles_permissions 关联表（基于 method + path 绑定）
+    # 3. 新增 roles_apis 关联表（基于 method + path 绑定）
     op.create_table(
-        'roles_permissions',
+        'roles_apis',
         sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
         sa.Column('created_at', sa.DateTime(), nullable=False),
         sa.Column('updated_at', sa.DateTime(), nullable=False),
         sa.Column('role_id', sa.Integer(), nullable=False),
         sa.Column(
-            'permission_method',
+            'api_method',
             sa.String(length=16),
             nullable=False,
             server_default='POST',
         ),
-        sa.Column('permission_path', sa.String(length=200), nullable=False),
+        sa.Column('api_path', sa.String(length=200), nullable=False),
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint(
             'role_id',
-            'permission_method',
-            'permission_path',
-            name='uq_roles_permissions_role_method_path',
+            'api_method',
+            'api_path',
+            name='uq_roles_apis_role_method_path',
         ),
     )
-    op.create_index(
-        'idx_roles_permissions_role_id', 'roles_permissions', ['role_id'], unique=False
-    )
+    op.create_index('idx_roles_apis_role_id', 'roles_apis', ['role_id'], unique=False)
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    op.drop_index('idx_roles_permissions_role_id', table_name='roles_permissions')
-    op.drop_table('roles_permissions')
+    op.drop_index('idx_roles_apis_role_id', table_name='roles_apis')
+    op.drop_table('roles_apis')
 
-    op.drop_constraint('uq_permissions_method_path', 'permissions', type_='unique')
-    op.create_index('path', 'permissions', ['path'], unique=True)
-    op.drop_column('permissions', 'method')
-    op.drop_column('permissions', 'group')
+    op.drop_constraint('uq_apis_method_path', 'apis', type_='unique')
+    op.create_index('path', 'apis', ['path'], unique=True)
+    op.drop_column('apis', 'method')
+    op.drop_column('apis', 'group')
+    op.rename_table('apis', 'permissions')
 
     op.add_column('menus', sa.Column('permission_id', sa.Integer(), nullable=True))

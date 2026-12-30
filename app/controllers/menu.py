@@ -10,7 +10,7 @@ from app.schemas.menu import (
     MenuDetailResponse,
     MenuButtonListResponse,
 )
-from app.deps.auth import check_permission, UserInfo
+from app.deps.auth import check_api, UserInfo
 from app.schemas.base import BasePrimaryKeyRequest
 from app.utils.response import ApiResponse
 
@@ -24,7 +24,7 @@ router = APIRouter(
 async def add(
     data: MenuAddRequest,
     menu_service: MenuService = Depends(get_menu_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return menu_service.add(data)
 
@@ -34,7 +34,7 @@ async def add(
 )
 async def tree(
     menu_service: MenuService = Depends(get_menu_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return menu_service.tree()
 
@@ -43,7 +43,7 @@ async def tree(
 async def update(
     data: MenuEditRequest,
     menu_service: MenuService = Depends(get_menu_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return menu_service.update(data)
 
@@ -54,7 +54,7 @@ async def update(
 async def detail(
     data: BasePrimaryKeyRequest,
     menu_service: MenuService = Depends(get_menu_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return menu_service.detail(data.id)
 
@@ -63,7 +63,7 @@ async def detail(
 async def remove(
     data: BasePrimaryKeyRequest,
     menu_service: MenuService = Depends(get_menu_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return menu_service.remove(data.id)
 
@@ -76,7 +76,7 @@ async def remove(
 async def button_list(
     data: MenuButtonListRequest,
     menu_service: MenuService = Depends(get_menu_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return menu_service.buttons(data)
 
@@ -88,6 +88,6 @@ async def button_list(
 )
 async def button_tree_enabled(
     menu_service: MenuService = Depends(get_menu_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return menu_service.enabled_tree()

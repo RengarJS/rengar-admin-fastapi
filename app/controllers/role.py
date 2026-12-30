@@ -1,15 +1,15 @@
 from fastapi import APIRouter, Depends
 
-from app.deps.auth import UserInfo, check_permission
+from app.deps.auth import UserInfo, check_api
 from app.schemas.base import BasePageResponse, BasePrimaryKeyRequest
 from app.schemas.role import (
     RoleAddRequest,
+    RoleApiItem,
+    RoleConfigApiRequest,
     RoleConfigMenuRequest,
-    RoleConfigPermissionRequest,
     RoleDetailResponse,
     RoleEditRequest,
     RoleListPageRequest,
-    RolePermissionItem,
 )
 from app.services import RoleService, get_role_service
 from app.utils.response import ApiResponse
@@ -24,7 +24,7 @@ router = APIRouter(
 async def add(
     data: RoleAddRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.add(data)
 
@@ -37,7 +37,7 @@ async def add(
 async def list_page(
     data: RoleListPageRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.list_page(data)
 
@@ -49,7 +49,7 @@ async def list_page(
 )
 async def list_enabled_roles(
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.list_enabled()
 
@@ -58,7 +58,7 @@ async def list_enabled_roles(
 async def config_role_menu(
     data: RoleConfigMenuRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.config_menu(data)
 
@@ -71,35 +71,35 @@ async def config_role_menu(
 async def get_role_config_detail(
     data: BasePrimaryKeyRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.config_detail(data.id)
 
 
 @router.post(
     "/api/config",
-    summary="角色配置接口权限",
+    summary="角色配置接口",
     response_model=ApiResponse[bool],
 )
-async def config_role_api_permissions(
-    data: RoleConfigPermissionRequest,
+async def config_role_apis(
+    data: RoleConfigApiRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
-    return role_service.config_permissions(data)
+    return role_service.config_apis(data)
 
 
 @router.post(
     "/api/config/detail",
-    summary="获取角色接口权限配置详情",
-    response_model=ApiResponse[list[RolePermissionItem]],
+    summary="获取角色接口配置详情",
+    response_model=ApiResponse[list[RoleApiItem]],
 )
 async def get_role_api_config_detail(
     data: BasePrimaryKeyRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
-    return role_service.config_permissions_detail(data.id)
+    return role_service.config_apis_detail(data.id)
 
 
 @router.post(
@@ -108,7 +108,7 @@ async def get_role_api_config_detail(
 async def detail(
     data: BasePrimaryKeyRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.detail(data.id)
 
@@ -117,7 +117,7 @@ async def detail(
 async def update(
     data: RoleEditRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.update(data)
 
@@ -126,6 +126,6 @@ async def update(
 async def remove(
     data: BasePrimaryKeyRequest,
     role_service: RoleService = Depends(get_role_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return role_service.remove(data.id)

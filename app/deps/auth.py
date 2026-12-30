@@ -7,9 +7,9 @@ from sqlmodel import select
 from app.core.const import StatusEnum
 from app.core.db import SessionDep
 from app.models import UserModel
-from app.models.permission import PermissionModel
+from app.models.api import ApiModel
 from app.models.role import RoleModel
-from app.models.role_permission import RolePermissionModel
+from app.models.role_api import RoleApiModel
 from app.models.user_role import UserRoleModel
 from app.utils.jwt import TokenPayload, verify_token
 
@@ -72,7 +72,7 @@ def get_current_user(
     return UserInfo(current_user.id, current_user.username, token)
 
 
-def check_permission(
+def check_api(
     request: Request,
     current_user: UserInfo = Depends(get_current_user),
     session: SessionDep = None,
@@ -81,9 +81,9 @@ def check_permission(
     基于「角色 -> 接口 (method + path)」的 RBAC 鉴权依赖。
     - 仅统计已启用的角色；
     - 超级管理员直接放行；
-    - 挂了本依赖但尚未同步到 permissions 表的接口，默认拒绝（403）；
-    - permissions 表中已禁用的接口拒绝访问（403）；
-    - 校验角色是否通过 roles_permissions 显式绑定了该 (method, path)。
+    - 挂了本依赖但尚未同步到 apis 表的接口，默认拒绝（403）；
+    - apis 表中已禁用的接口拒绝访问（403）；
+    - 校验角色是否通过 roles_apis 显式绑定了该 (method, path)。
     """
     if session is None:
         raise HTTPException(
@@ -95,11 +95,11 @@ def check_permission(
     if route is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="接口未纳入权限管理，拒绝访问",
+            detail="接口未纳入接口管理，拒绝访问",
         )
 
-    permission_path = route.path
-    permission_method = request.method.upper()
+    api_path = route.path
+    api_method = request.method.upper()
 
     # 查询用户关联且处于启用状态的角色
     user_role_ids = session.exec(
@@ -109,7 +109,7 @@ def check_permission(
     if not user_role_ids:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="用户未分配角色，无权限访问",
+            detail="用户未分配角色，无权访问",
         )
 
     enabled_roles = session.exec(
@@ -122,46 +122,46 @@ def check_permission(
     if not enabled_roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="用户未分配可用角色，无权限访问",
+            detail="用户未分配可用角色，无权访问",
         )
 
-    # 超级管理员拥有所有接口权限，直接放行
+    # 超级管理员拥有所有接口访问权，直接放行
     if any(role.is_admin for role in enabled_roles):
         return current_user
 
-    # 按 (method, path) 查找接口权限定义：未入表默认拒绝（403）
-    permission = session.exec(
-        select(PermissionModel).where(
-            PermissionModel.method == permission_method,
-            PermissionModel.path == permission_path,
+    # 按 (method, path) 查找接口定义：未入表默认拒绝（403）
+    api_record = session.exec(
+        select(ApiModel).where(
+            ApiModel.method == api_method,
+            ApiModel.path == api_path,
         )
     ).first()
 
-    if permission is None:
+    if api_record is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="接口未纳入权限管理，拒绝访问",
+            detail="接口未纳入接口管理，拒绝访问",
         )
 
-    if permission.status == StatusEnum.disabled:
+    if api_record.status == StatusEnum.disabled:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="该功能已被禁用",
+            detail="该接口已被禁用",
         )
 
     enabled_role_ids = [role.id for role in enabled_roles]
-    has_permission = session.exec(
-        select(RolePermissionModel.id).where(
-            RolePermissionModel.role_id.in_(enabled_role_ids),
-            RolePermissionModel.permission_method == permission_method,
-            RolePermissionModel.permission_path == permission_path,
+    has_access = session.exec(
+        select(RoleApiModel.id).where(
+            RoleApiModel.role_id.in_(enabled_role_ids),
+            RoleApiModel.api_method == api_method,
+            RoleApiModel.api_path == api_path,
         )
     ).first()
 
-    if has_permission is None:
+    if has_access is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="用户无权限访问该功能",
+            detail="用户无权访问该接口",
         )
 
     return current_user

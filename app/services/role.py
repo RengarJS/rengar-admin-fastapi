@@ -4,18 +4,18 @@ from sqlmodel import delete, select
 from app.core.const import StatusEnum
 from app.core.db import SessionDep
 from app.models.role import RoleModel
+from app.models.role_api import RoleApiModel
 from app.models.role_menu import RoleMenuModel
-from app.models.role_permission import RolePermissionModel
 from app.models.user_role import UserRoleModel
 from app.schemas.base import BasePageResponse
 from app.schemas.role import (
     RoleAddRequest,
+    RoleApiItem,
+    RoleConfigApiRequest,
     RoleConfigMenuRequest,
-    RoleConfigPermissionRequest,
     RoleDetailResponse,
     RoleEditRequest,
     RoleListPageRequest,
-    RolePermissionItem,
 )
 from app.utils.page import auto_build_conditions, paginate
 from app.utils.response import ApiResponse, ResponseUtil
@@ -86,9 +86,7 @@ class RoleService:
             )
 
         self.session.exec(delete(RoleMenuModel).where(RoleMenuModel.role_id == id))
-        self.session.exec(
-            delete(RolePermissionModel).where(RolePermissionModel.role_id == id)
-        )
+        self.session.exec(delete(RoleApiModel).where(RoleApiModel.role_id == id))
         self.session.exec(delete(UserRoleModel).where(UserRoleModel.role_id == id))
         self.session.delete(role)
         self.session.commit()
@@ -160,10 +158,8 @@ class RoleService:
         menu_ids = [role_menu.menu_id for role_menu in role_menus]
         return ResponseUtil.success(menu_ids)
 
-    def config_permissions(
-        self, data: RoleConfigPermissionRequest
-    ) -> ApiResponse[bool]:
-        """为角色配置接口权限（基于 method + path 绑定）"""
+    def config_apis(self, data: RoleConfigApiRequest) -> ApiResponse[bool]:
+        """为角色配置接口（基于 method + path 绑定）"""
         role = self.session.get(RoleModel, data.id)
         if role is None:
             raise HTTPException(
@@ -175,34 +171,30 @@ class RoleService:
                 status_code=status.HTTP_400_BAD_REQUEST, detail="管理员角色禁止修改"
             )
 
-        self.session.exec(
-            delete(RolePermissionModel).where(RolePermissionModel.role_id == data.id)
-        )
+        self.session.exec(delete(RoleApiModel).where(RoleApiModel.role_id == data.id))
 
-        if data.permissions:
+        if data.apis:
             seen: set[tuple[str, str]] = set()
-            role_permissions: list[RolePermissionModel] = []
-            for item in data.permissions:
+            role_apis: list[RoleApiModel] = []
+            for item in data.apis:
                 key = (item.method, item.path)
                 if key in seen:
                     continue
                 seen.add(key)
-                role_permissions.append(
-                    RolePermissionModel(
+                role_apis.append(
+                    RoleApiModel(
                         role_id=data.id,
-                        permission_method=item.method,
-                        permission_path=item.path,
+                        api_method=item.method,
+                        api_path=item.path,
                     )
                 )
-            self.session.add_all(role_permissions)
+            self.session.add_all(role_apis)
 
         self.session.commit()
         return ResponseUtil.success(True)
 
-    def config_permissions_detail(
-        self, id: int
-    ) -> ApiResponse[list[RolePermissionItem]]:
-        """获取角色已配置的接口权限列表（method + path）"""
+    def config_apis_detail(self, id: int) -> ApiResponse[list[RoleApiItem]]:
+        """获取角色已配置的接口列表（method + path）"""
         role = self.session.get(RoleModel, id)
         if role is None:
             raise HTTPException(
@@ -210,18 +202,10 @@ class RoleService:
             )
 
         statement = (
-            select(RolePermissionModel)
-            .where(RolePermissionModel.role_id == id)
-            .order_by(
-                RolePermissionModel.permission_path,
-                RolePermissionModel.permission_method,
-            )
+            select(RoleApiModel)
+            .where(RoleApiModel.role_id == id)
+            .order_by(RoleApiModel.api_path, RoleApiModel.api_method)
         )
         rows = self.session.exec(statement).all()
-        items = [
-            RolePermissionItem(
-                method=row.permission_method, path=row.permission_path
-            )
-            for row in rows
-        ]
+        items = [RoleApiItem(method=row.api_method, path=row.api_path) for row in rows]
         return ResponseUtil.success(items)

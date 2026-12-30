@@ -28,7 +28,7 @@ class RoleConfigMenuRequest(BaseModel):
     menu_ids: list[int] = Field(..., description="菜单列表")
 
 
-class RolePermissionItem(BaseModel):
+class RoleApiItem(BaseModel):
     method: str = Field(..., min_length=3, max_length=16, description="请求方法")
     path: str = Field(..., min_length=1, max_length=200, description="接口路径")
 
@@ -41,9 +41,9 @@ class RolePermissionItem(BaseModel):
         return normalized
 
 
-class RoleConfigPermissionRequest(BaseModel):
+class RoleConfigApiRequest(BaseModel):
     id: int = Field(..., description="角色ID")
-    permissions: list[RolePermissionItem] = Field(..., description="接口权限列表")
+    apis: list[RoleApiItem] = Field(..., description="接口列表")
 
 
 class RoleDetailResponse(RoleModel, TimeMixin):

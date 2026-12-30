@@ -11,7 +11,7 @@ from app.schemas.user import (
 
 from app.schemas.base import BasePrimaryKeyRequest, BasePageResponse
 
-from app.deps.auth import check_permission, UserInfo
+from app.deps.auth import check_api, UserInfo
 from app.utils.response import ApiResponse
 
 
@@ -25,7 +25,7 @@ router = APIRouter(
 async def add(
     data: UserAddRequest,
     user_service: UserService = Depends(get_user_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return user_service.create(data)
 
@@ -38,7 +38,7 @@ async def add(
 async def list_page(
     data: UserListPageRequest,
     user_service: UserService = Depends(get_user_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return user_service.list_page(data)
 
@@ -49,7 +49,7 @@ async def list_page(
 async def detail(
     data: BasePrimaryKeyRequest,
     user_service: UserService = Depends(get_user_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return user_service.detail(data.id)
 
@@ -58,7 +58,7 @@ async def detail(
 async def update(
     data: UserEditRequest,
     user_service: UserService = Depends(get_user_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return user_service.update(data)
 
@@ -67,7 +67,7 @@ async def update(
 async def change_password(
     data: UserPasswordRequest,
     user_service: UserService = Depends(get_user_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return user_service.change_password(data)
 
@@ -76,6 +76,6 @@ async def change_password(
 async def remove(
     data: BasePrimaryKeyRequest,
     user_service: UserService = Depends(get_user_service),
-    current_user: UserInfo = Depends(check_permission),
+    current_user: UserInfo = Depends(check_api),
 ):
     return user_service.remove(data.id)
