@@ -1,29 +1,24 @@
-from app.core.db import SessionDep
-from app.core.redis import redis_client
-from app.utils.response import ResponseUtil, ApiResponse
 from fastapi import HTTPException, status
-from app.models import UserModel
-from app.schemas.auth import (
-    AuthLoginRequest,
-    AuthLoginResponse,
-    AuthDetailResponse,
-    AuthPasswordRequest,
-)
-from app.core.config import settings
 from sqlmodel import select
-from app.utils.password import verify_password, get_password_hash
-from app.utils.jwt import create_token, invalidate_tokens
+
+from app.core.const import StatusEnum
+from app.core.db import SessionDep
 from app.deps.auth import UserInfo
-from app.models.user_role import UserRoleModel
-from app.models.role_menu import RoleMenuModel
+from app.models import UserModel
 from app.models.menu import MenuModel
 from app.models.role import RoleModel
-from app.core.const import StatusEnum
-
-# 新增导入
+from app.models.role_menu import RoleMenuModel
+from app.models.user_role import UserRoleModel
+from app.schemas.auth import (
+    AuthDetailResponse,
+    AuthLoginRequest,
+    AuthLoginResponse,
+    AuthPasswordRequest,
+)
 from app.services.captcha import CaptchaService
-
-SECRET_KEY = settings.token_secret_key
+from app.utils.jwt import create_token, invalidate_tokens
+from app.utils.password import get_password_hash, verify_password
+from app.utils.response import ApiResponse, ResponseUtil
 
 
 class AuthService:
@@ -69,7 +64,6 @@ class AuthService:
         return ResponseUtil.success(AuthLoginResponse(token=token))
 
     def detail(self, current_user: UserInfo) -> ApiResponse[AuthDetailResponse]:
-
         user = self.session.get(UserModel, current_user.id)
 
         # 默认菜单code列表
@@ -152,11 +146,5 @@ class AuthService:
 
         # 使用户的所有token失效
         invalidate_tokens(user.id)
-
-        # 清除用户详情缓存
-        try:
-            redis_client.delete(f"user_detail:{user.id}")
-        except Exception:
-            pass
 
         return ResponseUtil.success(True)

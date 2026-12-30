@@ -55,16 +55,14 @@ class CaptchaService:
     def verify_captcha(
         self, data: CaptchaVerifyRequest
     ) -> ApiResponse[CaptchaVerifyResponse]:
+        # 原子读取并删除，防止并发重放和 X 坐标枚举爆破
         redis_key = f"{CAPTCHA_KEY_PREFIX}{data.captcha_id}"
-        raw = redis_client.get(redis_key)
+        raw = redis_client.get_del(redis_key)
         if not raw:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="验证码已过期或不存在",
             )
-
-        # 无论成功或失败均立即删除，防止 X 坐标枚举爆破
-        redis_client.delete(redis_key)
 
         try:
             stored = json.loads(raw)
@@ -107,11 +105,10 @@ class CaptchaService:
 
     def consume_captcha_token(self, captcha_token: str) -> bool:
         token_key = f"{CAPTCHA_TOKEN_KEY_PREFIX}{captcha_token}"
-        stored = redis_client.get(token_key)
+        stored = redis_client.get_del(token_key)
         if not stored:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="验证码已失效，请重新验证",
             )
-        redis_client.delete(token_key)
         return True
