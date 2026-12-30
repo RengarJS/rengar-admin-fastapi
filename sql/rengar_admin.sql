@@ -176,7 +176,7 @@ CREATE TABLE `users` (
 -- Records of users
 -- ----------------------------
 BEGIN;
-INSERT INTO `users` (`id`, `created_at`, `updated_at`, `username`, `password`, `status`) VALUES (1, '2026-12-10 09:04:11', '2026-12-10 09:04:11', 'admin', '$2b$12$dvRnlyF8w77t6Ns0dC7kOuDYKCKtEvZI/PG991W8G5Jlfh37fIOzy', 'enabled');
+INSERT INTO `users` (`id`, `created_at`, `updated_at`, `username`, `password`, `status`) VALUES (1, '2026-12-10 09:04:11', '2026-12-10 09:04:11', 'admin', '$2b$12$hsac6xSAqR1CglUFUIxFuOWVH3KsuyvkFkS8hBnpxIVHus1w09Gai', 'enabled');
 COMMIT;
 
 -- ----------------------------

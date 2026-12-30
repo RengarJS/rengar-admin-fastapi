@@ -114,7 +114,7 @@ env=dev uv run sync_data
 # 增量同步受 check_api 保护的接口（不删表、保留原 ID 与启停状态）
 env=dev uv run sync_api
 
-# （可选）单独创建默认管理员账户（用户名: admin, 密码: admin2025）
+# （可选）单独创建默认管理员账户（用户名: admin, 密码: admin@2027）
 env=dev uv run sync_user
 ```
 
@@ -219,7 +219,7 @@ alembic upgrade head
 系统提供了一个默认的管理员账户，用于初始登录：
 
 - 用户名：`admin`
-- 密码：`admin2025`
+- 密码：`admin@2027`
 
 > 请注意：在生产环境中请务必更改默认密码！
 

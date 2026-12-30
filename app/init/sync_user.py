@@ -45,7 +45,7 @@ def init_and_sync_admin():
             admin_user = UserModel(
                 username="admin",
                 nickname="管理员",
-                password=get_password_hash("admin2025"),
+                password=get_password_hash("admin@2027"),
                 status=StatusEnum.enabled,
                 avatar="",
             )
@@ -75,7 +75,7 @@ def init_and_sync_admin():
 
         print("初始化完成！")
         print("管理员账号: admin")
-        print("管理员密码: admin2025")
+        print("管理员密码: admin@2027")
 
 
 if __name__ == "__main__":
