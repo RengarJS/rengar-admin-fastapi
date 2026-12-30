@@ -58,7 +58,6 @@ class MenuService:
             setattr(menu, key, value)
 
         self.session.commit()
-        self.session.commit()
         self.session.refresh(menu)
         return ResponseUtil.success(True)
 

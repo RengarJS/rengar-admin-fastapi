@@ -111,6 +111,9 @@ uv run alembic upgrade head
 # 执行 sql/rengar_admin.sql 同步表结构与初始数据
 env=dev uv run sync_data
 
+# 增量同步受 check_permission 保护的接口权限（不删表、保留原 ID 与启停状态）
+env=dev uv run sync_permission
+
 # （可选）单独创建默认管理员账户（用户名: admin, 密码: admin2025）
 env=dev uv run sync_user
 ```
@@ -200,6 +203,9 @@ uv run prod
 
 # 执行 sql/rengar_admin.sql 同步表结构与初始数据
 env=dev uv run sync_data
+
+# 增量同步接口权限（按 method + path 幂等更新）
+env=dev uv run sync_permission
 
 # 创建默认管理员账户
 env=dev uv run sync_user

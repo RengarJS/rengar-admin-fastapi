@@ -7,10 +7,9 @@ from sqlmodel import select
 from app.core.const import StatusEnum
 from app.core.db import SessionDep
 from app.models import UserModel
-from app.models.menu import MenuModel
 from app.models.permission import PermissionModel
 from app.models.role import RoleModel
-from app.models.role_menu import RoleMenuModel
+from app.models.role_permission import RolePermissionModel
 from app.models.user_role import UserRoleModel
 from app.utils.jwt import TokenPayload, verify_token
 
@@ -50,7 +49,6 @@ def get_current_user(
             detail="数据库会话未能正确初始化",
         )
 
-    # 验证token并检查Redis有效会话状态
     current_user: Optional[TokenPayload] = verify_token(token)
     if current_user is None:
         raise HTTPException(
@@ -58,7 +56,6 @@ def get_current_user(
             detail="无效的认证凭证",
         )
 
-    # 实时检查用户是否存在且状态正常（主键查询，保证强一致）
     user = session.get(UserModel, current_user.id)
     if not user:
         raise HTTPException(
@@ -80,6 +77,14 @@ def check_permission(
     current_user: UserInfo = Depends(get_current_user),
     session: SessionDep = None,
 ) -> UserInfo:
+    """
+    基于「角色 -> 接口 (method + path)」的 RBAC 鉴权依赖。
+    - 仅统计已启用的角色；
+    - 超级管理员直接放行；
+    - 挂了本依赖但尚未同步到 permissions 表的接口，默认拒绝（403）；
+    - permissions 表中已禁用的接口拒绝访问（403）；
+    - 校验角色是否通过 roles_permissions 显式绑定了该 (method, path)。
+    """
     if session is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -88,66 +93,75 @@ def check_permission(
 
     route = request.scope.get("route")
     if route is None:
-        return current_user
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="接口未纳入权限管理，拒绝访问",
+        )
 
     permission_path = route.path
+    permission_method = request.method.upper()
 
-    # 查找用户的角色
-    user_roles = session.exec(
+    # 查询用户关联且处于启用状态的角色
+    user_role_ids = session.exec(
         select(UserRoleModel.role_id).where(UserRoleModel.user_id == current_user.id)
     ).all()
 
-    # 检查用户是否为超级管理员(角色设置了is_admin=True)
-    if user_roles:
-        admin_roles = session.exec(
-            select(RoleModel.id).where(
-                RoleModel.id.in_(user_roles),
-                RoleModel.is_admin == True,  # noqa: E712
-            )
-        ).all()
-        if admin_roles:
-            return current_user
+    if not user_role_ids:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="用户未分配角色，无权限访问",
+        )
 
-    # 查找对应路径的权限
+    enabled_roles = session.exec(
+        select(RoleModel).where(
+            RoleModel.id.in_(user_role_ids),
+            RoleModel.status == StatusEnum.enabled,
+        )
+    ).all()
+
+    if not enabled_roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="用户未分配可用角色，无权限访问",
+        )
+
+    # 超级管理员拥有所有接口权限，直接放行
+    if any(role.is_admin for role in enabled_roles):
+        return current_user
+
+    # 按 (method, path) 查找接口权限定义：未入表默认拒绝（403）
     permission = session.exec(
-        select(PermissionModel).where(PermissionModel.path == permission_path)
+        select(PermissionModel).where(
+            PermissionModel.method == permission_method,
+            PermissionModel.path == permission_path,
+        )
     ).first()
 
-    # 仅当 permissions 表中存在该路径定义时校验权限
-    if permission:
-        if permission.status == StatusEnum.disabled:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="该功能已被禁用",
-            )
+    if permission is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="接口未纳入权限管理，拒绝访问",
+        )
 
-        if not user_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="用户未分配角色，无权限访问",
-            )
+    if permission.status == StatusEnum.disabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="该功能已被禁用",
+        )
 
-        role_menus = session.exec(
-            select(RoleMenuModel.menu_id).where(RoleMenuModel.role_id.in_(user_roles))
-        ).all()
+    enabled_role_ids = [role.id for role in enabled_roles]
+    has_permission = session.exec(
+        select(RolePermissionModel.id).where(
+            RolePermissionModel.role_id.in_(enabled_role_ids),
+            RolePermissionModel.permission_method == permission_method,
+            RolePermissionModel.permission_path == permission_path,
+        )
+    ).first()
 
-        if not role_menus:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="用户角色未分配菜单权限",
-            )
-
-        menus_with_permission = session.exec(
-            select(MenuModel).where(
-                MenuModel.id.in_(role_menus),
-                MenuModel.permission_id == permission.id,
-            )
-        ).all()
-
-        if not menus_with_permission:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="用户无权限访问该功能",
-            )
+    if has_permission is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="用户无权限访问该功能",
+        )
 
     return current_user

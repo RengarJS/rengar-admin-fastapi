@@ -69,22 +69,21 @@ class AuthService:
         # 默认菜单code列表
         menu_codes = []
 
-        # 查询用户关联的角色
+        # 查询用户关联且处于启用状态的角色
         user_roles = self.session.exec(
             select(UserRoleModel.role_id).where(UserRoleModel.user_id == user.id)
         ).all()
 
-        # 检查用户是否为管理员
-        is_admin = False
+        enabled_roles = []
         if user_roles:
-            admin_roles = self.session.exec(
-                select(RoleModel.id).where(
-                    RoleModel.is_admin,
-                    RoleModel.status == StatusEnum.enabled,
+            enabled_roles = self.session.exec(
+                select(RoleModel).where(
                     RoleModel.id.in_(user_roles),
+                    RoleModel.status == StatusEnum.enabled,
                 )
             ).all()
-            is_admin = len(admin_roles) > 0
+
+        is_admin = any(role.is_admin for role in enabled_roles)
 
         if is_admin:
             # 如果是管理员，获取所有已启用的菜单code
@@ -92,22 +91,22 @@ class AuthService:
                 select(MenuModel.code).where(MenuModel.status == StatusEnum.enabled)
             ).all()
             menu_codes = list(set(all_menus))  # 去重
-        else:
-            # 查询角色关联的菜单
-            if user_roles:
-                menu_ids = self.session.exec(
-                    select(RoleMenuModel.menu_id).where(
-                        RoleMenuModel.role_id.in_(user_roles)
+        elif enabled_roles:
+            enabled_role_ids = [role.id for role in enabled_roles]
+            menu_ids = self.session.exec(
+                select(RoleMenuModel.menu_id).where(
+                    RoleMenuModel.role_id.in_(enabled_role_ids)
+                )
+            ).all()
+
+            if menu_ids:
+                menus = self.session.exec(
+                    select(MenuModel.code).where(
+                        MenuModel.id.in_(menu_ids),
+                        MenuModel.status == StatusEnum.enabled,
                     )
                 ).all()
-
-                # 查询菜单的code
-                if menu_ids:
-                    menus = self.session.exec(
-                        select(MenuModel.code).where(MenuModel.id.in_(menu_ids))
-                    ).all()
-                    # 对菜单codes进行去重处理
-                    menu_codes = list(set(menus))
+                menu_codes = list(set(menus))
 
         user_response = AuthDetailResponse(
             id=user.id, username=user.username, codes=menu_codes

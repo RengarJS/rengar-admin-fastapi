@@ -33,3 +33,8 @@ def sync_user() -> int:
 
 def sync_data() -> int:
     return _run([sys.executable, "-m", "app.init.sync_data"])
+
+
+def sync_permission() -> int:
+    return _run([sys.executable, "-m", "app.init.sync_permission"])
+

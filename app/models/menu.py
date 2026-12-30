@@ -1,9 +1,8 @@
-# models.py
 from enum import IntEnum
-from typing import Optional
 from sqlmodel import Field
-from .base import BaseModel
+
 from app.core.const import StatusEnum
+from .base import BaseModel
 
 
 class TypeEnum(IntEnum):
@@ -19,4 +18,3 @@ class MenuModel(BaseModel, table=True):
     type: TypeEnum = Field(nullable=False)
     parent_id: int = Field(nullable=False)
     code: str = Field(nullable=False, unique=True, min_length=1, max_length=50)
-    permission_id: Optional[int] = Field(nullable=True)
