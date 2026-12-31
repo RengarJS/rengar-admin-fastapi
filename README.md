@@ -247,10 +247,10 @@ rengar-admin-python/
 │   ├── .env.dev            # 开发环境配置
 │   ├── .env.test           # 测试环境配置
 │   └── .env.prod           # 生产环境配置
-├── deploy.sh               # 传输镜像并部署到服务器
-├── tool/publish.py         # 选择版本并发版
+├── deploy/deploy.sh               # 传输镜像并部署到服务器
+├── deploy/publish.py         # 选择版本并发版
 ├── uv.lock                 # uv 锁定依赖
-├── Dockerfile              # Docker 镜像配置
+├── deploy/Dockerfile              # Docker 镜像配置
 ├── alembic.ini             # Alembic 配置
 └── pyproject.toml          # 项目配置和依赖
 ```

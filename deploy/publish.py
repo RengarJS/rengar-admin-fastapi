@@ -114,7 +114,7 @@ def main() -> int:
                 if version != current:
                     subprocess.run(["uv", "version", version, "--no-sync"], cwd=ROOT, check=True, env=env)
                 print(f"开始部署版本 {version}...", flush=True)
-                subprocess.run(["bash", str(ROOT / "deploy.sh"), f"{user}@{host}", port, version], cwd=ROOT, check=True, env=env)
+                subprocess.run(["bash", str(ROOT / "deploy" / "deploy.sh"), f"{user}@{host}", port, version], cwd=ROOT, check=True, env=env)
             except BaseException:
                 pyproject.write_bytes(original_project)
                 lockfile.write_bytes(original_lock)

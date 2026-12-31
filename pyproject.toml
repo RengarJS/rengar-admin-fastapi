@@ -22,10 +22,10 @@ prod = "tool.commands:prod"
 sync_user = "tool.commands:sync_user"
 sync_data = "tool.commands:sync_data"
 sync_api = "tool.commands:sync_api"
-publish = "tool.publish:main"
+publish = "deploy.publish:main"
 
 [tool.setuptools]
-packages = ["tool"]
+packages = ["tool", "deploy"]
 
 [[tool.uv.index]]
 name = "tuna"

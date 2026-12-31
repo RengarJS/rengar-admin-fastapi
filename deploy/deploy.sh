@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# 用法: ./deploy.sh root@服务器IP SSH端口 版本
+# 用法: ./deploy/deploy.sh root@服务器IP SSH端口 版本
 if [[ $# -ne 3 || ! "$1" =~ ^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$ || ! "$2" =~ ^[0-9]+$ || ! "$3" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "用法: $0 用户名@服务器地址 SSH端口 版本" >&2
   exit 2
 fi
 TARGET=$1
 PORT=$2
-ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 IMAGE="rengar-admin-python:$3"
 SSH_OPTS=(-p "$PORT" -o StrictHostKeyChecking=accept-new)
 
@@ -30,7 +30,7 @@ done
 REMOTE
 
 echo "在本机构建 amd64 镜像: $IMAGE"
-docker buildx build --platform linux/amd64 --load -t "$IMAGE" "$ROOT_DIR"
+docker buildx build --platform linux/amd64 --load -f "$ROOT_DIR/deploy/Dockerfile" -t "$IMAGE" "$ROOT_DIR"
 
 echo '传输镜像到服务器...'
 docker save "$IMAGE" | gzip -1 | ssh "${SSH_OPTS[@]}" "$TARGET" 'gunzip | docker load'
