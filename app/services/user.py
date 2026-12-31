@@ -13,6 +13,7 @@ from app.schemas.base import BasePageResponse
 
 from app.models.user import UserModel
 from app.models.user_role import UserRoleModel
+from app.utils.crypto import decrypt_password
 from app.utils.password import get_password_hash
 from app.utils.page import paginate, auto_build_conditions
 from app.utils.jwt import invalidate_tokens
@@ -34,8 +35,11 @@ class UserService:
                     status_code=status.HTTP_400_BAD_REQUEST, detail="用户名已存在"
                 )
 
-            # 对密码进行哈希处理
-            hashed_password = get_password_hash(data.password)
+            # 解密并对密码进行哈希处理
+            plain_password = decrypt_password(
+                data.password, min_length=6, max_length=128, field_name="密码"
+            )
+            hashed_password = get_password_hash(plain_password)
 
             # 创建新用户
             user_model = UserModel(
@@ -105,8 +109,20 @@ class UserService:
                 status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在"
             )
 
+        new_password = decrypt_password(
+            data.new_password, min_length=6, max_length=128, field_name="新密码"
+        )
+        confirm_password = decrypt_password(
+            data.confirm_password, min_length=6, max_length=128, field_name="确认密码"
+        )
+        if new_password != confirm_password:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="两次输入的密码不一致",
+            )
+
         # 更新用户密码
-        user.password = get_password_hash(data.new_password)
+        user.password = get_password_hash(new_password)
 
         self.session.commit()
         self.session.refresh(user)

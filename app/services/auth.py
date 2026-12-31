@@ -14,8 +14,10 @@ from app.schemas.auth import (
     AuthLoginRequest,
     AuthLoginResponse,
     AuthPasswordRequest,
+    AuthPublicKeyResponse,
 )
 from app.services.captcha import CaptchaService
+from app.utils.crypto import decrypt_password, get_public_key
 from app.utils.jwt import create_token, invalidate_tokens
 from app.utils.password import get_password_hash, verify_password
 from app.utils.response import ApiResponse, ResponseUtil
@@ -27,6 +29,9 @@ class AuthService:
         session: SessionDep,
     ):
         self.session = session
+
+    def get_public_key(self) -> ApiResponse[AuthPublicKeyResponse]:
+        return ResponseUtil.success(AuthPublicKeyResponse(public_key=get_public_key()))
 
     def verify_user(self, username: str, password: str) -> UserModel | None:
         statement = select(UserModel).where(UserModel.username == username)
@@ -48,7 +53,11 @@ class AuthService:
                 detail="验证码已失效，请重新验证",
             )
 
-        user = self.verify_user(data.username, data.password)
+        plain_password = decrypt_password(
+            data.password, min_length=6, max_length=24, field_name="密码"
+        )
+
+        user = self.verify_user(data.username, plain_password)
         if user is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="用户名或密码错误"
@@ -131,14 +140,21 @@ class AuthService:
                 status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在"
             )
 
+        old_password = decrypt_password(
+            data.old_password, min_length=6, max_length=24, field_name="旧密码"
+        )
+        new_password = decrypt_password(
+            data.new_password, min_length=6, max_length=24, field_name="新密码"
+        )
+
         # 验证原密码是否正确
-        if not verify_password(data.old_password, user.password):
+        if not verify_password(old_password, user.password):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="原密码错误"
             )
 
         # 更新密码
-        user.password = get_password_hash(data.new_password)
+        user.password = get_password_hash(new_password)
         self.session.add(user)
         self.session.commit()
         self.session.refresh(user)

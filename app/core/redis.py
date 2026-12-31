@@ -69,6 +69,15 @@ class RedisClient:
             logger.error(f"Redis SET操作失败: key={key}, error={str(e)}")
             raise
 
+    def set_nx(self, key: str, value: str, expire: Optional[int] = None) -> bool:
+        """仅在键不存在时设置键值对（原子 SET NX）"""
+        try:
+            client = self._ensure_connection()
+            return bool(client.set(key, value, ex=expire, nx=True))
+        except Exception as e:
+            logger.error(f"Redis SET NX操作失败: key={key}, error={str(e)}")
+            raise
+
     def get(self, key: str) -> Optional[str]:
         """获取键值"""
         try:

@@ -5,6 +5,7 @@ from app.schemas.auth import (
     AuthPasswordRequest,
     AuthLoginResponse,
     AuthDetailResponse,
+    AuthPublicKeyResponse,
 )
 from app.deps.auth import get_current_user, UserInfo
 from app.utils.response import ApiResponse
@@ -13,6 +14,15 @@ router = APIRouter(
     prefix="/auth",
     tags=["授权"],
 )
+
+
+@router.post(
+    "/public-key",
+    summary="获取密码加密公钥",
+    response_model=ApiResponse[AuthPublicKeyResponse],
+)
+def public_key(auth_service: AuthService = Depends(get_auth_service)):
+    return auth_service.get_public_key()
 
 
 @router.post(
