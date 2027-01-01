@@ -57,8 +57,6 @@ class Settings(BaseSettings):
         return f"mysql+pymysql://{quote_plus(self.db_username)}:{quote_plus(self.db_password)}@{self.db_host}:{self.db_port}/{self.db_database}"
 
     # 安全配置
-    token_secret_key: str = Field(..., description="token秘钥")
-    token_algorithm: str = Field(..., description="token算法")
     token_expire_minutes: int = Field(..., description="token过期时间（分钟）")
 
     # Redis配置

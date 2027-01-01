@@ -18,7 +18,7 @@ from app.schemas.auth import (
 )
 from app.services.captcha import CaptchaService
 from app.utils.crypto import decrypt_password, get_public_key
-from app.utils.jwt import create_token, invalidate_tokens
+from app.utils.token import create_token, invalidate_tokens
 from app.utils.password import get_password_hash, verify_password
 from app.utils.response import ApiResponse, ResponseUtil
 

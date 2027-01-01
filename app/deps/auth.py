@@ -11,7 +11,7 @@ from app.models.api import ApiModel
 from app.models.role import RoleModel
 from app.models.role_api import RoleApiModel
 from app.models.user_role import UserRoleModel
-from app.utils.jwt import TokenPayload, verify_token
+from app.utils.token import TokenPayload, verify_token
 
 # OAuth2 scheme用于从请求头中提取token
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -35,7 +35,7 @@ def get_current_user(
     session: SessionDep = None,
 ) -> UserInfo:
     """
-    验证JWT令牌并获取用户信息
+    验证随机令牌并获取用户信息
 
     Returns:
         UserInfo: 包含用户ID和用户名的对象

@@ -135,6 +135,9 @@ class RedisClient:
             logger.error(f"Redis SADD操作失败: key={key}, error={str(e)}")
             raise
 
+    def sismember(self, key: str, member: str) -> bool:
+        return bool(self._ensure_connection().sismember(key, member))
+
     def smembers(self, key: str) -> Set[str]:
         """获取集合中的所有成员"""
         try:

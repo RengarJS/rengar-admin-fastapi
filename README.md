@@ -7,7 +7,7 @@
 - 基于 FastAPI 构建，高性能异步框架
 - 使用 SQLAlchemy + SQLModel 进行数据库操作
 - 完整的 RBAC（基于角色的访问控制）权限管理系统
-- JWT Token 认证机制
+- 随机 Token 认证机制
 - Redis 缓存支持
 - Docker 容器化部署支持
 - Alembic 数据库迁移管理
@@ -21,7 +21,7 @@
 - **数据库迁移**: [Alembic](https://alembic.sqlalchemy.org/) v1.17.2
 - **缓存**: Redis 7
 - **数据校验**: [Pydantic](https://docs.pydantic.dev/) v2.12.4
-- **安全**: Passlib + Bcrypt + PyJWT
+- **安全**: Passlib + Bcrypt + Redis 随机 Token
 - **包管理**: uv
 - **部署**: Docker
 
@@ -84,8 +84,6 @@ vim env/.env.dev
 | `REDIS_HOST` | Redis 主机地址 |
 | `REDIS_PORT` | Redis 端口 |
 | `REDIS_PASSWORD` | Redis 密码 |
-| `TOKEN_SECRET_KEY` | JWT Token 密钥 |
-| `TOKEN_ALGORITHM` | Token 加密算法 |
 | `TOKEN_EXPIRE_MINUTES` | Token 过期时间（分钟） |
 
 ### 3. 启动依赖服务
@@ -148,7 +146,7 @@ uv run prod
 
 - 本机安装并启动 Docker、Buildx 和 SSH 客户端；服务器安装 Docker。
 - 服务器的 MySQL、Redis 容器分别名为 `mysql8` 和 `redis`，已运行并加入 `shared-services` 网络。
-- 服务器 `/opt/rengar-admin-python/env/.env.prod` 已填写实际数据库与 Redis 连接信息，以及独立的随机 Token 密钥。参考 `env/.env.example`，并执行 `chmod 600 /opt/rengar-admin-python/env/.env.prod`。
+- 服务器 `/opt/rengar-admin-python/env/.env.prod` 已填写实际数据库与 Redis 连接信息。参考 `env/.env.example`，并执行 `chmod 600 /opt/rengar-admin-python/env/.env.prod`。
 - MySQL 中已存在配置指定的数据库及授权账号；Redis 示例使用逻辑数据库 1，使用前请确认其未被其他项目使用。
 
 首次准备共享网络：
@@ -169,7 +167,7 @@ uv run publish
 
 按提示选择补丁、次版本或主版本。发布前要求工作区干净，并检查本地和远程不存在同名标签。部署成功后，若版本有变化，脚本会提交版本文件，然后创建附注标签 `vX.Y.Z` 并推送到当前分支的远程仓库（未配置时使用 `origin`）。只推送标签，不自动推送分支。部署失败时会恢复本地版本文件；如果部署成功但 Git 操作失败，服务保持已部署状态，请根据提示检查 Git 并手动完成。
 
-脚本不会覆盖服务器上的 `env/.env.prod`；更换密码或密钥时需单独更新服务器配置。脚本会检查应用、MySQL 和 Redis 的连接，启动或检查失败时尝试恢复原应用容器。查看服务器状态与日志：
+脚本不会覆盖服务器上的 `env/.env.prod`；更换密码时需单独更新服务器配置。脚本会检查应用、MySQL 和 Redis 的连接，启动或检查失败时尝试恢复原应用容器。查看服务器状态与日志：
 
 ```bash
 docker ps --filter name=rengar-admin-python
@@ -259,7 +257,7 @@ rengar-admin-python/
 
 1. 所有敏感信息通过环境变量管理
 2. 密码使用 Bcrypt 加密存储
-3. JWT Token 进行身份认证
+3. 随机 Token 进行身份认证
 4. 权限控制精确到接口级别
 
 ## 📄 许可证

@@ -2,7 +2,7 @@
 
 ## 项目概况
 
-- 本项目是 Rengar Admin 的 Python 参考实现后端服务，基于 **Python 3.13**、**FastAPI**、**SQLModel / SQLAlchemy**、**Alembic**、**MySQL 8** 和 **Redis 7** 构建，提供 RBAC 权限管理、JWT 会话认证和滑块拼图验证码等基础能力。`rengar-admin-springboot` 与 `rengar-admin-nestjs` 均以本项目的接口契约、表结构与缓存约定为基准实现，调整对外契约时需留意跨后端一致性。
+- 本项目是 Rengar Admin 的 Python 参考实现后端服务，基于 **Python 3.13**、**FastAPI**、**SQLModel / SQLAlchemy**、**Alembic**、**MySQL 8** 和 **Redis 7** 构建，提供 RBAC 权限管理、Token 会话认证和滑块拼图验证码等基础能力。`rengar-admin-springboot` 与 `rengar-admin-nestjs` 均以本项目的接口契约、表结构与缓存约定为基准实现，调整对外契约时需留意跨后端一致性。
 - 使用 **uv** 管理依赖与虚拟环境（`pyproject.toml`、`uv.lock`，默认配置清华 PyPI 源）；增删依赖时同步维护 `uv.lock`。
 - 目录结构：
   - `app/main.py`：FastAPI 应用入口（lifespan 检查 Redis、注册异常处理器、中间件与根路由）。
@@ -13,7 +13,7 @@
   - `app/core/`：环境配置（`config.py`）、常量枚举（`const.py`）、数据库会话（`db.py`）与 Redis 客户端封装（`redis.py`）。
   - `app/deps/`：认证与接口鉴权依赖（`auth.py`）。
   - `app/middleware/`：CORS 等中间件（`cors.py`）。
-  - `app/utils/`：统一响应（`response.py`）、全局异常（`exception.py`）、JWT（`jwt.py`）、密码哈希（`password.py`）、分页（`page.py`）及滑块验证码图片生成（`captcha_image.py`）。
+  - `app/utils/`：统一响应（`response.py`）、全局异常（`exception.py`）、随机令牌（`token.py`）、密码哈希（`password.py`）、分页（`page.py`）及滑块验证码图片生成（`captcha_image.py`）。
   - `app/init/`：数据初始化与接口同步脚本（`sync_data.py`、`sync_api.py`、`sync_user.py`）。
   - `alembic/` 与 `sql/rengar_admin.sql`：Alembic 迁移脚本与全量初始化 SQL。
   - `tool/`、`deploy.sh`、`Dockerfile`：命令入口、版本发布与容器部署脚本；`env/` 存放环境模板与本地配置；`mysql/`、`redis/` 存放服务配置。
@@ -33,7 +33,7 @@
 ## 认证、RBAC 与 Redis 约定
 
 - **滑块验证码与登录**：登录前须校验滑块并消费一次性 `captcha_token`；验证码键为 `captcha:{id}` 和 `captcha:token:{token}`（TTL 120 秒），依赖 Redis 6.2+ 的 `GETDEL`（`RedisClient.get_del`）原子读取并删除，防止并发重放。
-- **JWT 与会话撤销**：JWT 载荷包含 `sub`、`id`、`jti`、`exp`，签发时在 Redis 写入 `valid_token:{user_id}:{jti}` 并登记到 `user_tokens:{user_id}`。登出、改密、禁用或删除用户时必须调用 `invalidate_tokens(user_id)` 精准撤销会话，不要用 `KEYS` / `SCAN` 扫描键空间。
+- **Token 与会话撤销**：使用 32 字节随机令牌，在 Redis 写入带过期时间的 `valid_token:{sha256}`，值为用户 id 和 username 的 JSON，并将摘要登记到 `user_tokens:{user_id}`。登出、改密、禁用或删除用户时必须调用 `invalidate_tokens(user_id)` 精准撤销会话，不要用 `KEYS` / `SCAN` 扫描键空间。
 - **菜单与接口解耦的 RBAC**：
   - `roles_menus` 仅控制前端菜单和按钮显隐；后端接口权限由 `roles_apis` 按 `(role_id, api_method, api_path)` 独立绑定。
   - 仅需登录校验的接口（如 `/auth/detail`、`/auth/logout`、`/auth/password`）使用 `Depends(get_current_user)`；需受 RBAC 管控的业务接口必须挂载 `Depends(check_api)`。
@@ -51,7 +51,7 @@
 
 除非用户明确要求修改对应内容或执行相关发布操作，否则不要修改、删除或覆盖以下文件：
 
-- `env/.env.dev`、`env/.env.test`、`env/.env.prod` 及其他被忽略的本地环境文件或凭据文件；不要输出、提交或复制其中的敏感值（包括数据库密码、Redis 密码、JWT 密钥和部署 SSH 凭据）。
+- `env/.env.dev`、`env/.env.test`、`env/.env.prod` 及其他被忽略的本地环境文件或凭据文件；不要输出、提交或复制其中的敏感值（包括数据库密码、Redis 密码和部署 SSH 凭据）。
 - `Dockerfile`、`.dockerignore`、`deploy.sh`、`tool/publish.py`、`mysql/conf.d/my.cnf`、`redis/redis.conf`。
 - `alembic/versions/` 下已生成的历史迁移文件；不要修改已应用的历史迁移，应新增迁移文件。
 - `pyproject.toml` 中的 `version` 字段（由发布流程维护）及 `AGENTS.md`。

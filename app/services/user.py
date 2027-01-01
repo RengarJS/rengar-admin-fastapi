@@ -16,7 +16,7 @@ from app.models.user_role import UserRoleModel
 from app.utils.crypto import decrypt_password
 from app.utils.password import get_password_hash
 from app.utils.page import paginate, auto_build_conditions
-from app.utils.jwt import invalidate_tokens
+from app.utils.token import invalidate_tokens
 from sqlmodel import select, delete
 
 
